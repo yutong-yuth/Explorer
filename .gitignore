@@ -1,0 +1,40 @@
+
+# Dependencies
+/node_modules
+
+# Next.js
+/.next/
+/next-dev/
+/out/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Build output
+/dist
+/build
+/public/images/uploads/guides/
+/public/images/uploads/team/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+
+# Local database backups
+*.sql
+*.dump
+*.backup
+
+# Prisma local development migrations
+/prisma/migrations/dev
+
+# Large video files - keep locally, don't upload to GitHub
+/public/videos/
