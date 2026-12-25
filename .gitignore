@@ -36,5 +36,7 @@ Thumbs.db
 # Prisma local development migrations
 /prisma/migrations/dev
 
-# Large video files - keep locally, don't upload to GitHub
-/public/videos/
+# Large video files - keep locally, don't upload to GitHub.
+# Exception: the compressed homepage video (about 20 MB), which the hosted site needs.
+/public/videos/*
+!/public/videos/homepage-hero.mp4
