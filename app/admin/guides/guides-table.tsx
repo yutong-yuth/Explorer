@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createTourGuide, deactivateTourGuide, updateTourGuide } from "@/lib/actions/travel-guides";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 
 type GuideRow = TourGuide & {
   country: Country;
@@ -107,9 +108,10 @@ export function GuidesTable({ guides, countries }: { guides: GuideRow[]; countri
     if (!file) return;
     setUploadingImage(true);
     const body = new FormData();
-    body.append("file", file);
 
     try {
+      // Big camera photos are shrunk first (also keeps them under the host's 4.5 MB upload limit).
+      body.append("file", await shrinkPhoto(file));
       const response = await fetch("/api/admin/guide-images", { method: "POST", body });
       const result: { url?: unknown; error?: unknown } = await response.json();
       const uploadedImageUrl = result.url;

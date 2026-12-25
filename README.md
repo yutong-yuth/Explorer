@@ -72,11 +72,12 @@ automatically. There are no hard-coded sample testimonials.
 
 ### Profile image and email configuration
 
-Profile photos are limited to JPEG, PNG, or WebP files up to 5 MB and are uploaded
-server-side to Cloudinary. Configure `IMAGE_STORAGE_PROVIDER="cloudinary"` together
-with `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
-Keep these credentials private. If they are absent, photo changes fail with a visible
-configuration error rather than saving a fake local URL.
+Uploaded photos (customer profile, tour guide, team) must be JPEG, PNG, or WebP; large
+photos are shrunk in the browser first. By default they are stored **in PostgreSQL**
+(`StoredImage` table) and served from `/api/images/<id>`, so uploads need no extra account
+and work on hosts with a read-only disk such as Vercel. To use Cloudinary instead, set
+`IMAGE_STORAGE_PROVIDER="cloudinary"` together with `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` (keep these private).
 
 Changing an account email requires a single-use link, stored as a hash and expiring
 after 30 minutes. Configure `RESEND_API_KEY` and a verified `EMAIL_FROM` address;
@@ -208,6 +209,27 @@ npm run build
 npm run start
 ```
 
+### 7. Hosting (Vercel + Neon)
+
+1. **Database:** create a free PostgreSQL project on [neon.tech](https://neon.tech)
+   (region: Singapore). Copy its *pooled* and *direct* connection strings.
+2. **Copy your data** (optional) from local PostgreSQL to Neon:
+   ```bash
+   pg_dump --no-owner --no-acl -Fc -f explore.dump "postgresql://USER:PASS@localhost:5432/DB"
+   pg_restore --no-owner --no-acl -d "NEON_DIRECT_URL" explore.dump
+   ```
+   Or start empty: `DATABASE_URL="NEON_DIRECT_URL" npx prisma db push && npm run db:seed`.
+3. **Website:** import the GitHub repo on [vercel.com](https://vercel.com). Add the
+   environment variables from `.env` (Vercel can import a pasted `.env`), with:
+   - `DATABASE_URL` = Neon pooled URL + `&pgbouncer=true&connection_limit=1`
+   - `AUTH_SECRET` = a new random value (`openssl rand -base64 32`)
+   - `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` = the site's `https://` address
+   Add them **before** the first deploy (the build reads the database for the sitemap).
+   `vercel.json` runs the server functions in Singapore, next to the database.
+4. **Telegram:** point the bot at the live site:
+   `NEXT_PUBLIC_APP_URL="https://your-site.vercel.app" npm run telegram:webhook`
+5. **Schema changes later:** run `npx prisma db push` with the Neon *direct* URL.
+
 ---
 
 ## Project structure
@@ -285,9 +307,11 @@ moment can't both succeed.
 
 ### Image storage
 
-Tour/country/destination images are stored as plain URL strings in Postgres — never
-as binary blobs. `lib/storage.ts` provides a Cloudinary-backed `StorageProvider` for
-profile photos. The admin tour form still accepts catalog image URLs directly.
+Tour/country/destination images are stored as plain URL strings in Postgres. Photos
+uploaded through the site (profile, guide, team) go through `lib/storage.ts`: Cloudinary
+when it is configured, otherwise the `StoredImage` table, served with a one-year cache
+from `/api/images/<id>` (each upload gets a new id, so a URL never changes content).
+The admin tour form still accepts catalog image URLs directly.
 
 ### Why Server Actions instead of a REST API for admin CRUD
 

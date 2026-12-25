@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/authz";
 import { denyUnless } from "@/lib/permissions";
+import { hasTrustedOrigin } from "@/lib/request-origin";
+import { getStorageProvider } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -16,6 +15,9 @@ const allowedTypes = new Map([
 ]);
 
 export async function POST(request: Request) {
+  if (!hasTrustedOrigin(request)) {
+    return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
+  }
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Sign in to upload a profile image." }, { status: 401 });
   const denied = await denyUnless("guides", "edit");
@@ -46,10 +48,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The selected file does not match its image type." }, { status: 400 });
   }
 
-  const filename = `${randomUUID()}.${imageType.extension}`;
-  const directory = join(process.cwd(), "public", "images", "uploads", "guides");
-  await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, filename), bytes, { flag: "wx" });
-
-  return NextResponse.json({ url: `/images/uploads/guides/${filename}` });
+  // Stored in the database (or Cloudinary when configured): the hosted server's disk is read-only.
+  try {
+    const uploaded = await getStorageProvider().upload(new Blob([bytes], { type: file.type }), "guides");
+    return NextResponse.json({ url: uploaded.url });
+  } catch (error) {
+    console.error("Guide photo upload failed:", error);
+    return NextResponse.json({ error: "The photo could not be saved. Please try again." }, { status: 502 });
+  }
 }

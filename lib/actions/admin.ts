@@ -376,7 +376,7 @@ export async function updateBookingStatus(input: unknown) {
   const { bookingId, ...data } = parsed.data;
   await prisma.booking.update({ where: { id: bookingId }, data });
   // Marked as paid by staff (e.g. cash or bank transfer): send the customer's ticket too.
-  if (data.paymentStatus === "PAID") notifyBookingPaid(bookingId);
+  if (data.paymentStatus === "PAID") await notifyBookingPaid(bookingId);
   revalidatePath("/admin/bookings");
   revalidatePath("/account/bookings");
   return { success: true };

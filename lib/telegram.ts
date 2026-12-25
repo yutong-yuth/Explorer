@@ -318,11 +318,18 @@ export async function deliverTicketToTelegram(bookingId: string): Promise<Ticket
   }
 }
 
-/** Fire-and-forget ticket delivery after a payment; never delays or breaks the payment flow. */
-export function notifyBookingPaid(bookingId: string) {
-  void deliverTicketToTelegram(bookingId).catch((error) => {
+/**
+ * Ticket delivery after a payment; never throws, so it can't break the payment flow.
+ * Awaited by callers on purpose: on serverless hosting (Vercel) work left running after
+ * the response may be frozen and never finish, so the ticket would silently not arrive.
+ * Telegram answers in well under a second; sends time out after 10 s.
+ */
+export async function notifyBookingPaid(bookingId: string) {
+  try {
+    await deliverTicketToTelegram(bookingId);
+  } catch (error) {
     console.error(`Telegram ticket delivery crashed for booking ${bookingId}:`, error);
-  });
+  }
 }
 
 /** Sends tickets for a customer's paid, upcoming trips that have not reached Telegram yet. */

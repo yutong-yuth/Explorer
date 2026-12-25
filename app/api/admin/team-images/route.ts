@@ -1,10 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/authz";
 import { denyUnless } from "@/lib/permissions";
+import { getStorageProvider } from "@/lib/storage";
 import { hasTrustedOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
@@ -17,7 +15,7 @@ const allowedTypes = new Map([
   ["image/webp", { extension: "webp", matches: (bytes: Buffer) => bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" }],
 ]);
 
-/** Admin-only upload of a team/mentor photo to public/images/uploads/team. */
+/** Admin-only upload of a team/mentor photo. */
 export async function POST(request: Request) {
   if (!hasTrustedOrigin(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
@@ -52,10 +50,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The selected file does not match its image type." }, { status: 400 });
   }
 
-  const filename = `${randomUUID()}.${imageType.extension}`;
-  const directory = join(process.cwd(), "public", "images", "uploads", "team");
-  await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, filename), bytes, { flag: "wx" });
-
-  return NextResponse.json({ url: `/images/uploads/team/${filename}` });
+  // Stored in the database (or Cloudinary when configured): the hosted server's disk is read-only.
+  try {
+    const uploaded = await getStorageProvider().upload(new Blob([bytes], { type: file.type }), "team");
+    return NextResponse.json({ url: uploaded.url });
+  } catch (error) {
+    console.error("Team photo upload failed:", error);
+    return NextResponse.json({ error: "The photo could not be saved. Please try again." }, { status: 502 });
+  }
 }

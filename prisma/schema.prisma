@@ -721,6 +721,21 @@ model SiteSettings {
   updatedAt        DateTime @updatedAt
 }
 
+// Uploaded photos (profile, tour guide, team) stored in the database itself, so uploads
+// work on hosts without a writable disk such as Vercel. Served by /api/images/[id].
+// Used whenever Cloudinary isn't configured (see lib/storage.ts).
+model StoredImage {
+  id          String   @id @default(uuid())
+  contentType String
+  data        Bytes
+  size        Int
+  /// "profiles/<userId>", "guides" or "team": who may delete it.
+  folder      String
+  createdAt   DateTime @default(now())
+
+  @@index([folder])
+}
+
 // Every profile photo a user has uploaded; User.image points at the current one.
 model ProfilePhoto {
   id        String   @id @default(uuid())

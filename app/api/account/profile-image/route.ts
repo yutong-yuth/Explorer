@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/authz";
 import { prisma } from "@/lib/db";
 import { hasTrustedOrigin } from "@/lib/request-origin";
-import { getStorageProvider } from "@/lib/storage";
+import { deleteUploadedImage, getStorageProvider } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Profile image upload failed:", error);
     return NextResponse.json(
-      { error: "Photo upload failed. Check image-storage configuration and try again." },
+      { error: "Photo upload failed. Please try again." },
       { status: 502 }
     );
   }
@@ -132,9 +132,7 @@ export async function DELETE(request: Request) {
   if (!photo) return NextResponse.json({ error: "Photo not found." }, { status: 404 });
 
   try {
-    if (photo.url.startsWith("https://res.cloudinary.com/")) {
-      await getStorageProvider().delete(photo.url, `profiles/${user.id}`);
-    }
+    await deleteUploadedImage(photo.url, `profiles/${user.id}`);
   } catch (error) {
     console.error("Profile photo deletion failed:", error);
     return NextResponse.json({ error: "Photo could not be deleted. Please try again." }, { status: 502 });

@@ -131,8 +131,13 @@ export type TourInput = z.infer<typeof tourSchema>;
 
 const slugSchema = z.string().trim().min(2).max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens");
 const imageUrlSchema = z.string().trim().url("Enter a valid image URL");
+/** A photo uploaded through the site and stored in the database (lib/storage.ts). */
+const storedImagePath = /^\/api\/images\/[0-9a-f-]{36}$/;
 const guideProfileImageSchema = z.string().trim().refine(
-  (value) => /^\/images\/uploads\/guides\/[0-9a-f-]+\.(?:jpg|png|webp)$/i.test(value) || imageUrlSchema.safeParse(value).success,
+  (value) =>
+    /^\/images\/uploads\/guides\/[0-9a-f-]+\.(?:jpg|png|webp)$/i.test(value) ||
+    storedImagePath.test(value) ||
+    imageUrlSchema.safeParse(value).success,
   "Enter a valid image URL or upload an image",
 );
 
@@ -262,7 +267,10 @@ export const teamMemberSchema = z.object({
     .string()
     .trim()
     .refine(
-      (value) => /^\/images\/uploads\/team\/[0-9a-f-]+\.(?:jpg|png|webp)$/i.test(value) || /^https:\/\/\S+$/i.test(value),
+      (value) =>
+        /^\/images\/uploads\/team\/[0-9a-f-]+\.(?:jpg|png|webp)$/i.test(value) ||
+        storedImagePath.test(value) ||
+        /^https:\/\/\S+$/i.test(value),
       "Upload a photo or enter an https:// image URL"
     ),
   bio: z

@@ -24,7 +24,7 @@ export async function markPaymentApproved(attemptId: string) {
   });
 
   // Send the ticket to the customer's Telegram (once; does nothing if not connected).
-  notifyBookingPaid(bookingId);
+  await notifyBookingPaid(bookingId);
   return true;
 }
 
